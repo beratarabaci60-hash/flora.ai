@@ -1,0 +1,347 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalStringArray(data, key, maxSize) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxSize &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    function isValidStringArray(arr, maxSize) {
+      return arr is list &&
+        arr.size() <= maxSize &&
+        (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidCareGuide(cg) {
+      return cg is map &&
+        cg.keys().hasAll(['sulama', 'isik', 'toprak', 'gubreleme', 'budama', 'sicaklik', 'nem', 'mevsimselBakim']) &&
+        cg.keys().hasOnly(['sulama', 'isik', 'toprak', 'gubreleme', 'budama', 'sicaklik', 'nem', 'mevsimselBakim']) &&
+        cg.sulama is string && cg.sulama.size() <= 1200 &&
+        cg.isik is string && cg.isik.size() <= 1200 &&
+        cg.toprak is string && cg.toprak.size() <= 1200 &&
+        cg.gubreleme is string && cg.gubreleme.size() <= 1200 &&
+        cg.budama is string && cg.budama.size() <= 1200 &&
+        cg.sicaklik is string && cg.sicaklik.size() <= 1200 &&
+        cg.nem is string && cg.nem.size() <= 1200 &&
+        cg.mevsimselBakim is string && cg.mevsimselBakim.size() <= 1200;
+    }
+
+    function isValidScanTarget(val) {
+      return val is string && val in ['whole', 'leaf', 'flower', 'stem', 'fruit', 'vegetable'];
+    }
+
+    // Entity validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'notificationsEnabled', 'blurCheckEnabled', 'autoSaveAnalyses', 'hasSeenWelcome', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'email', 'notificationsEnabled', 'blurCheckEnabled', 'autoSaveAnalyses', 'hasSeenWelcome', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() <= 80 &&
+        isOptionalString(data, 'email', 200) &&
+        data.notificationsEnabled is bool &&
+        data.blurCheckEnabled is bool &&
+        data.autoSaveAnalyses is bool &&
+        data.hasSeenWelcome is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPhoto(data, userId, photoId) {
+      return data.keys().hasAll(['id', 'userId', 'mimeType', 'dataUrl', 'width', 'height', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'mimeType', 'dataUrl', 'width', 'height', 'createdAt']) &&
+        data.id is string && data.id == photoId &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+        data.dataUrl is string && data.dataUrl.size() >= 32 && data.dataUrl.size() <= 420000 &&
+        data.width is int && data.width > 0 && data.width <= 4096 &&
+        data.height is int && data.height > 0 && data.height <= 4096 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPlant(data, userId, plantId) {
+      return data.keys().hasAll(['id', 'userId', 'turkceAd', 'bilimselAd', 'aile', 'firstScanDate', 'lastAnalysisDate', 'healthStatus', 'lastSummary', 'latestAnalysisId', 'diseaseHistory', 'treatmentHistory', 'careGuide', 'careTips', 'photoCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'nickname', 'turkceAd', 'bilimselAd', 'aile', 'photoId', 'firstScanDate', 'lastAnalysisDate', 'healthStatus', 'lastSummary', 'latestAnalysisId', 'diseaseHistory', 'treatmentHistory', 'careGuide', 'careTips', 'photoCount', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == plantId &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        isOptionalString(data, 'nickname', 80) &&
+        data.turkceAd is string && data.turkceAd.size() >= 1 && data.turkceAd.size() <= 120 &&
+        data.bilimselAd is string && data.bilimselAd.size() <= 160 &&
+        data.aile is string && data.aile.size() <= 120 &&
+        isOptionalString(data, 'photoId', 128) &&
+        data.firstScanDate is string && data.firstScanDate.size() <= 64 &&
+        data.lastAnalysisDate is string && data.lastAnalysisDate.size() <= 64 &&
+        data.healthStatus is string && data.healthStatus.size() <= 64 &&
+        data.lastSummary is string && data.lastSummary.size() <= 1200 &&
+        data.latestAnalysisId is string && isValidId(data.latestAnalysisId) &&
+        data.diseaseHistory is list && data.diseaseHistory.size() <= 50 &&
+        data.treatmentHistory is list && data.treatmentHistory.size() <= 100 &&
+        isValidCareGuide(data.careGuide) &&
+        isValidStringArray(data.careTips, 20) &&
+        data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGrowthPhoto(data, userId, plantId, photoId) {
+      return data.keys().hasAll(['id', 'userId', 'plantId', 'date', 'scanTarget', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'plantId', 'photoId', 'date', 'scanTarget', 'summary', 'comparisonNote', 'visibleChanges', 'symptomTrend', 'appliedTreatment', 'analysisId', 'createdAt']) &&
+        data.id is string && data.id == photoId &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.plantId is string && data.plantId == plantId &&
+        isOptionalString(data, 'photoId', 128) &&
+        data.date is string && data.date.size() <= 64 &&
+        isValidScanTarget(data.scanTarget) &&
+        data.summary is string && data.summary.size() <= 1500 &&
+        isOptionalString(data, 'comparisonNote', 1500) &&
+        isOptionalStringArray(data, 'visibleChanges', 20) &&
+        isOptionalString(data, 'symptomTrend', 64) &&
+        isOptionalString(data, 'appliedTreatment', 300) &&
+        isOptionalString(data, 'analysisId', 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAnalysis(data, userId, analysisId) {
+      return data.keys().hasAll(['id', 'userId', 'scanTarget', 'isPlantDetected', 'turkceAd', 'bilimselAd', 'aile', 'turVeyaAltTur', 'tanimaGuveni', 'gorselOzellikler', 'kesinTeshisMumkunMu', 'ekFotoOnerisi', 'benzerTurler', 'genelSaglikDurumu', 'saglikOzeti', 'tespitEdilenSorunlar', 'bakimRehberi', 'bakimIpuclari', 'oncelikliAksiyonlar', 'olasiNedenOzeti', 'genelKaynakNotu', 'createdAtIso', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'photoId', 'scanTarget', 'userNote', 'isPlantDetected', 'turkceAd', 'bilimselAd', 'aile', 'turVeyaAltTur', 'tanimaGuveni', 'tanimaGuvenYuzdesi', 'gorselOzellikler', 'kesinTeshisMumkunMu', 'ekFotoOnerisi', 'benzerTurler', 'goruntuyleKesinlesemeyenler', 'genelSaglikDurumu', 'saglikOzeti', 'tespitEdilenSorunlar', 'bakimRehberi', 'bakimIpuclari', 'oncelikliAksiyonlar', 'olasiNedenOzeti', 'genelKaynakNotu', 'verifiedTreatments', 'createdAtIso', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == analysisId &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        isOptionalString(data, 'photoId', 128) &&
+        isValidScanTarget(data.scanTarget) &&
+        isOptionalString(data, 'userNote', 500) &&
+        data.isPlantDetected is bool &&
+        data.turkceAd is string && data.turkceAd.size() <= 120 &&
+        data.bilimselAd is string && data.bilimselAd.size() <= 160 &&
+        data.aile is string && data.aile.size() <= 120 &&
+        data.turVeyaAltTur is string && data.turVeyaAltTur.size() <= 160 &&
+        data.tanimaGuveni is string && data.tanimaGuveni in ['Yüksek', 'Orta', 'Düşük'] &&
+        (!('tanimaGuvenYuzdesi' in data) || data.tanimaGuvenYuzdesi == null || (data.tanimaGuvenYuzdesi is number && data.tanimaGuvenYuzdesi >= 0 && data.tanimaGuvenYuzdesi <= 100)) &&
+        isValidStringArray(data.gorselOzellikler, 25) &&
+        data.kesinTeshisMumkunMu is bool &&
+        isValidStringArray(data.ekFotoOnerisi, 15) &&
+        data.benzerTurler is list && data.benzerTurler.size() <= 10 &&
+        isOptionalStringArray(data, 'goruntuyleKesinlesemeyenler', 15) &&
+        data.genelSaglikDurumu is string && data.genelSaglikDurumu.size() <= 64 &&
+        data.saglikOzeti is string && data.saglikOzeti.size() <= 2000 &&
+        data.tespitEdilenSorunlar is list && data.tespitEdilenSorunlar.size() <= 15 &&
+        isValidCareGuide(data.bakimRehberi) &&
+        isValidStringArray(data.bakimIpuclari, 20) &&
+        isValidStringArray(data.oncelikliAksiyonlar, 20) &&
+        data.olasiNedenOzeti is string && data.olasiNedenOzeti.size() <= 1500 &&
+        data.genelKaynakNotu is string && data.genelKaynakNotu.size() <= 1500 &&
+        (!('verifiedTreatments' in data) || data.verifiedTreatments == null || data.verifiedTreatments is map) &&
+        data.createdAtIso is string && data.createdAtIso.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId, reminderId) {
+      return data.keys().hasAll(['id', 'userId', 'plantName', 'type', 'title', 'dueDate', 'frequencyDays', 'completed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'plantId', 'plantName', 'type', 'title', 'dueDate', 'frequencyDays', 'completed', 'lastCompletedAt', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == reminderId &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        isOptionalString(data, 'plantId', 128) &&
+        data.plantName is string && data.plantName.size() >= 1 && data.plantName.size() <= 100 &&
+        data.type is string && data.type in ['Sulama', 'Gübreleme', 'Budama', 'Kontrol', 'İlaçlama / Bakım', 'Toprak Değişimi'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.dueDate is string && data.dueDate.size() <= 64 &&
+        data.frequencyDays is int && data.frequencyDays >= 1 && data.frequencyDays <= 365 &&
+        data.completed is bool &&
+        isOptionalString(data, 'lastCompletedAt', 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId, messageId) {
+      return data.keys().hasAll(['id', 'userId', 'role', 'text', 'createdAtIso', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'role', 'text', 'photoId', 'sources', 'createdAtIso', 'createdAt']) &&
+        data.id is string && data.id == messageId &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.role is string && data.role in ['user', 'assistant'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 6000 &&
+        isOptionalString(data, 'photoId', 128) &&
+        (!('sources' in data) || data.sources == null || (data.sources is list && data.sources.size() <= 20)) &&
+        data.createdAtIso is string && data.createdAtIso.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDailyTip(data, userId) {
+      return data.keys().hasAll(['userId', 'date', 'season', 'title', 'content', 'sourceNote', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'date', 'season', 'title', 'content', 'sourceNote', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.date is string && data.date.size() <= 32 &&
+        data.season is string && data.season.size() <= 32 &&
+        data.title is string && data.title.size() <= 120 &&
+        data.content is string && data.content.size() <= 1200 &&
+        data.sourceNote is string && data.sourceNote.size() <= 400 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Per-user isolated PII Profile
+    match /users/{userId}/profile/info {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'notificationsEnabled', 'blurCheckEnabled', 'autoSaveAnalyses', 'hasSeenWelcome', 'updatedAt']);
+      allow delete: if isOwner(userId);
+    }
+
+    // Per-user compressed photos (strictly isolated)
+    match /users/{userId}/photos/{photoId} {
+      allow get: if isOwner(userId) && isValidId(photoId) && existing().userId == request.auth.uid;
+      allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isOwner(userId) &&
+        isValidId(photoId) &&
+        isValidUserPhoto(incoming(), userId, photoId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(photoId) && existing().userId == request.auth.uid;
+    }
+
+    // Per-user saved plants
+    match /users/{userId}/plants/{plantId} {
+      allow get: if isOwner(userId) && isValidId(plantId) && existing().userId == request.auth.uid;
+      allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isOwner(userId) &&
+        isValidId(plantId) &&
+        isValidPlant(incoming(), userId, plantId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(plantId) &&
+        isValidPlant(incoming(), userId, plantId) &&
+        incoming().userId == existing().userId &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['treatmentHistory', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastAnalysisDate', 'lastSummary', 'photoCount', 'treatmentHistory', 'healthStatus', 'updatedAt'])
+        );
+      allow delete: if isOwner(userId) && isValidId(plantId) && existing().userId == request.auth.uid;
+
+      // Growth tracking photo records (Master Gate checks parent plant)
+      match /photos/{photoId} {
+        allow get: if isOwner(userId) && isValidId(plantId) && isValidId(photoId) && existing().userId == request.auth.uid;
+        allow list: if isOwner(userId) && isValidId(plantId) && existing().userId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(plantId) &&
+          isValidId(photoId) &&
+          isValidGrowthPhoto(incoming(), userId, plantId, photoId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)/plants/$(plantId)) &&
+          get(/databases/$(database)/documents/users/$(userId)/plants/$(plantId)).data.userId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(plantId) && isValidId(photoId) && existing().userId == request.auth.uid;
+      }
+    }
+
+    // Per-user analysis reports
+    match /users/{userId}/analyses/{analysisId} {
+      allow get: if isOwner(userId) && isValidId(analysisId) && existing().userId == request.auth.uid;
+      allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isOwner(userId) &&
+        isValidId(analysisId) &&
+        isValidAnalysis(incoming(), userId, analysisId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(analysisId) &&
+        isValidAnalysis(incoming(), userId, analysisId) &&
+        incoming().userId == existing().userId &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['verifiedTreatments', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(analysisId) && existing().userId == request.auth.uid;
+    }
+
+    // Per-user care reminders
+    match /users/{userId}/reminders/{reminderId} {
+      allow get: if isOwner(userId) && isValidId(reminderId) && existing().userId == request.auth.uid;
+      allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isOwner(userId) &&
+        isValidId(reminderId) &&
+        isValidReminder(incoming(), userId, reminderId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(reminderId) &&
+        isValidReminder(incoming(), userId, reminderId) &&
+        incoming().userId == existing().userId &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'lastCompletedAt', 'dueDate', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(reminderId) && existing().userId == request.auth.uid;
+    }
+
+    // Per-user Flora AI chat messages
+    match /users/{userId}/messages/{messageId} {
+      allow get: if isOwner(userId) && isValidId(messageId) && existing().userId == request.auth.uid;
+      allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isOwner(userId) &&
+        isValidId(messageId) &&
+        isValidChatMessage(incoming(), userId, messageId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(messageId) && existing().userId == request.auth.uid;
+    }
+
+    // Per-user daily tip cache
+    match /users/{userId}/meta/dailyTip {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidDailyTip(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidDailyTip(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['date', 'season', 'title', 'content', 'sourceNote', 'updatedAt']);
+      allow delete: if isOwner(userId);
+    }
+  }
+}

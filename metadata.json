@@ -1,0 +1,6 @@
+{
+  "name": "Flora AI",
+  "description": "Doğanın akıllı yardımcısı. Canlı kamera ile bitki tanıma, hastalık ve zararlı analizi, bilimsel kaynaklı tedavi rehberi ve bitki bakım takibi sunan iPhone uyumlu PWA uygulaması.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

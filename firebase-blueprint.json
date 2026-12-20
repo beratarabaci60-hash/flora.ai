@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Kullanıcıya özel profil ve uygulama tercihleri (PII içerir, yalnızca sahip erişebilir).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 200 },
+        "notificationsEnabled": { "type": "boolean" },
+        "blurCheckEnabled": { "type": "boolean" },
+        "autoSaveAnalyses": { "type": "boolean" },
+        "hasSeenWelcome": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "notificationsEnabled", "blurCheckEnabled", "autoSaveAnalyses", "hasSeenWelcome", "createdAt", "updatedAt"]
+    },
+    "UserPhoto": {
+      "title": "UserPhoto",
+      "description": "Kullanıcıya özel sıkıştırılmış bitki fotoğrafı kaydı (Firestore 1MB limiti altında tutulur).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "dataUrl": { "type": "string", "minLength": 32, "maxLength": 420000 },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "mimeType", "dataUrl", "width", "height", "createdAt"]
+    },
+    "Plant": {
+      "title": "Plant",
+      "description": "Kullanıcının kaydettiği bitki, bakım rehberi, hastalık ve tedavi geçmişi.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nickname": { "type": "string", "maxLength": 80 },
+        "turkceAd": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bilimselAd": { "type": "string", "maxLength": 160 },
+        "aile": { "type": "string", "maxLength": 120 },
+        "photoId": { "type": "string", "maxLength": 128 },
+        "firstScanDate": { "type": "string", "maxLength": 64 },
+        "lastAnalysisDate": { "type": "string", "maxLength": 64 },
+        "healthStatus": { "type": "string", "maxLength": 64 },
+        "lastSummary": { "type": "string", "maxLength": 1200 },
+        "latestAnalysisId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "diseaseHistory": { "type": "array" },
+        "treatmentHistory": { "type": "array" },
+        "careGuide": { "type": "object" },
+        "careTips": { "type": "array" },
+        "photoCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "turkceAd", "bilimselAd", "aile", "firstScanDate", "lastAnalysisDate", "healthStatus", "lastSummary", "latestAnalysisId", "diseaseHistory", "treatmentHistory", "careGuide", "careTips", "photoCount", "createdAt", "updatedAt"]
+    },
+    "GrowthPhoto": {
+      "title": "GrowthPhoto",
+      "description": "Bir bitkinin farklı tarihlerdeki gelişim ve karşılaştırma kayıtları.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "photoId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 64 },
+        "scanTarget": { "type": "string", "enum": ["whole", "leaf", "flower", "stem", "fruit", "vegetable"] },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "comparisonNote": { "type": "string", "maxLength": 1500 },
+        "visibleChanges": { "type": "array" },
+        "symptomTrend": { "type": "string", "maxLength": 64 },
+        "appliedTreatment": { "type": "string", "maxLength": 300 },
+        "analysisId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "plantId", "date", "scanTarget", "summary", "createdAt"]
+    },
+    "Analysis": {
+      "title": "Analysis",
+      "description": "Gerçek fotoğraf üzerinden oluşturulan bitki tanıma, sağlık analizi ve bilimsel doğrulama raporu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "photoId": { "type": "string", "maxLength": 128 },
+        "scanTarget": { "type": "string", "enum": ["whole", "leaf", "flower", "stem", "fruit", "vegetable"] },
+        "userNote": { "type": "string", "maxLength": 500 },
+        "isPlantDetected": { "type": "boolean" },
+        "turkceAd": { "type": "string", "maxLength": 120 },
+        "bilimselAd": { "type": "string", "maxLength": 160 },
+        "aile": { "type": "string", "maxLength": 120 },
+        "turVeyaAltTur": { "type": "string", "maxLength": 160 },
+        "tanimaGuveni": { "type": "string", "enum": ["Yüksek", "Orta", "Düşük"] },
+        "tanimaGuvenYuzdesi": { "type": "number" },
+        "gorselOzellikler": { "type": "array" },
+        "kesinTeshisMumkunMu": { "type": "boolean" },
+        "ekFotoOnerisi": { "type": "array" },
+        "benzerTurler": { "type": "array" },
+        "goruntuyleKesinlesemeyenler": { "type": "array" },
+        "genelSaglikDurumu": { "type": "string", "maxLength": 64 },
+        "saglikOzeti": { "type": "string", "maxLength": 2000 },
+        "tespitEdilenSorunlar": { "type": "array" },
+        "bakimRehberi": { "type": "object" },
+        "bakimIpuclari": { "type": "array" },
+        "oncelikliAksiyonlar": { "type": "array" },
+        "olasiNedenOzeti": { "type": "string", "maxLength": 1500 },
+        "genelKaynakNotu": { "type": "string", "maxLength": 1500 },
+        "verifiedTreatments": { "type": "object" },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "scanTarget", "isPlantDetected", "turkceAd", "bilimselAd", "aile", "turVeyaAltTur", "tanimaGuveni", "gorselOzellikler", "kesinTeshisMumkunMu", "ekFotoOnerisi", "benzerTurler", "genelSaglikDurumu", "saglikOzeti", "tespitEdilenSorunlar", "bakimRehberi", "bakimIpuclari", "oncelikliAksiyonlar", "olasiNedenOzeti", "genelKaynakNotu", "createdAtIso", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Kullanıcının bitki bakım hatırlatmaları.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plantId": { "type": "string", "maxLength": 128 },
+        "plantName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "type": { "type": "string", "enum": ["Sulama", "Gübreleme", "Budama", "Kontrol", "İlaçlama / Bakım", "Toprak Değişimi"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "dueDate": { "type": "string", "maxLength": 64 },
+        "frequencyDays": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "lastCompletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "plantName", "type", "title", "dueDate", "frequencyDays", "completed", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Kullanıcının Flora AI asistan sohbet geçmişi.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 6000 },
+        "photoId": { "type": "string", "maxLength": 128 },
+        "sources": { "type": "array" },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "role", "text", "createdAtIso", "createdAt"]
+    },
+    "DailyTipMeta": {
+      "title": "DailyTipMeta",
+      "description": "Kullanıcıya özel önbelleğe alınmış günün bitki bakım önerisi.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 32 },
+        "season": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 120 },
+        "content": { "type": "string", "maxLength": 1200 },
+        "sourceNote": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "season", "title", "content", "sourceNote", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/info": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Kullanıcının özel profil bilgileri ve uygulama tercihleri."
+    },
+    "/users/{userId}/photos/{photoId}": {
+      "schema": { "$ref": "UserPhoto" },
+      "description": "Kullanıcıya ait sıkıştırılmış bitki fotoğrafları."
+    },
+    "/users/{userId}/plants/{plantId}": {
+      "schema": { "$ref": "Plant" },
+      "description": "Kullanıcının kaydettiği bitkiler ve bakım bilgileri."
+    },
+    "/users/{userId}/plants/{plantId}/photos/{photoId}": {
+      "schema": { "$ref": "GrowthPhoto" },
+      "description": "Bitkiye ait gelişim ve karşılaştırma fotoğraf kayıtları."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "Analysis" },
+      "description": "Kullanıcının gerçek fotoğraf analizleri ve bilimsel doğrulama sonuçları."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "Reminder" },
+      "description": "Kullanıcının bakım hatırlatmaları."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Kullanıcının Flora AI sohbet mesajları."
+    },
+    "/users/{userId}/meta/dailyTip": {
+      "schema": { "$ref": "DailyTipMeta" },
+      "description": "Kullanıcı için günlük bakım önerisi önbelleği."
+    }
+  }
+}
